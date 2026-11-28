@@ -1,7 +1,7 @@
 # BLACKOUT — Game Design & Workplan
 
 **Verze dokumentu:** 0.1  
-**Stav projektu:** preprodukce / koncept odsouhlasený k prototypování  
+**Stav projektu:** hratelný technický prototyp Fáze 1 na Linuxu<br>
 **Datum:** 28. listopadu 2026  
 **Platforma:** PC (Linux primárně, Windows sekundárně)  
 **Jazyk implementace:** C++  
@@ -148,6 +148,8 @@ Klávesy kromě dohodnutého WASD, myši a T jsou návrh. Později budou přemap
 ---
 
 ## 4. Výtvarný směr
+
+Schválenou podobu města, měřítko a HUD upřesňuje [výtvarné zadání](docs/ART_DIRECTION.md). [Snímek z hratelného prototypu](docs/screenshots/architectural-cartography.png).
 
 ### 4.1 Kartografická izometrie
 
@@ -609,13 +611,13 @@ Etapy jsou řazené podle závislostí. Verze se uzavírá až po ověření def
 
 **Cíl:** reprodukovatelný build na Linuxu a prázdné funkční okno.
 
-- [ ] Založit Git repozitář a základní strukturu projektu.
-- [ ] Vložit tento WORKPLAN.md a stručný README.md.
-- [ ] Vytvořit CMakeLists.txt, zvolit a ověřit způsob připojení raylib.
-- [ ] Vytvořit minimální aplikaci src/main.cpp.
-- [ ] Ověřit Debug a Release build; zapnout základní warnings.
-- [ ] Ověřit spuštění, čisté ukončení okna a základní měření FPS.
-- [ ] Přidat první automatický test do CTest.
+- [x] Založit Git repozitář a základní strukturu projektu.
+- [x] Vložit tento WORKPLAN.md a stručný README.md.
+- [x] Vytvořit CMakeLists.txt, zvolit a ověřit způsob připojení raylib.
+- [x] Vytvořit minimální aplikaci src/main.cpp.
+- [x] Ověřit Debug a Release build; zapnout základní warnings.
+- [x] Ověřit spuštění, čisté ukončení okna a základní měření FPS.
+- [x] Přidat první automatický test do CTest.
 - [ ] Commitnout základ projektu.
 
 **Hotovo, když:** čistý checkout lze sestavit podle README bez ručních zásahů do zdrojového kódu.
@@ -625,18 +627,18 @@ Etapy jsou řazené podle závislostí. Verze se uzavírá až po ověření def
 **Cíl:** první skutečně hratelný run v malé ručně vytvořené městské čtvrti.
 
 - [ ] Pevný simulační krok a stavy Playing / Paused / LevelUp / GameOver.
-- [ ] Světové souřadnice, projekce a inverzní transformace myši.
-- [ ] Izometrická kamera, WASD, normalizovaný diagonální pohyb.
-- [ ] Kartografická mapa, ulice, budovy a kolize.
-- [ ] Civilista s HP a zástupnými nebo prvními originálními sprity.
+- [x] Světové souřadnice, projekce a inverzní transformace myši.
+- [x] Izometrická kamera, WASD, normalizovaný diagonální pohyb.
+- [x] Kartografická mapa, ulice, budovy a kolize.
+- [x] Civilista s HP a zástupnými nebo prvními originálními sprity.
 - [ ] Walkers a Runners, jednoduchá AI a základní navigace kolem bloků.
 - [ ] Pistole, zbraň na blízko; brokovnice podle stability základu.
-- [ ] Automatické míření; manuální zamíření a střelba; T přepíná režim.
-- [ ] Damage, cooldown, munice, základní přebití a smrt.
+- [x] Automatické míření; manuální zamíření a střelba; T přepíná režim.
+- [x] Damage, cooldown, munice, základní přebití a smrt.
 - [ ] Čas přežití; level-up za každých 60 sekund.
 - [ ] Náhodná nabídka tří vylepšení, nejméně deset variant.
 - [ ] HUD, postupný růst obtížnosti, výsledky a restart.
-- [ ] Základní debug overlay.
+- [x] Základní debug overlay.
 
 **Hotovo, když:** hráč dokáže 5–10 minut přežívat, opakovaně levelovat, okamžitě měnit typ míření a zemřít bez zamrznutí hry; každá smrt umožní nový run bez restartu procesu.
 
@@ -807,12 +809,9 @@ Město, oba režimy, zvukové vlny, Screamer, vstup do vybraných budov, svižn�
 
 ## 17. Bezprostřední další krok
 
-Založit lokální projekt a zahájit **Fázi 0**. První commit má obsahovat dokumentaci a inicializaci repozitáře. Poté vytvoříme CMake projekt a nejmenší spustitelnou aplikaci.
+První technický řez je ověřený na Linuxu: okno, kamera, izometrická čtvrť, pohyb s kolizemi, Walker a pistole. Hra běží v pevném kroku, podporuje pauzu a po smrti umožňuje nový run. Commit základu zůstává otevřený.
 
-První důležitý technický vertikální řez:
-**okno → kamera → izometrická ulice → plnohodnotný pohyb hráče → kolize → jeden nepřítel → základní boj.**
-
-Až bude tento řez funkční, začneme přidávat časový progres a ostatní mechaniky podle roadmapy.
+Další část Fáze 1 počítá s časovým progresem a navazujícími úkoly podle roadmapy.
 
 ---
 
