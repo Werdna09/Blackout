@@ -34,31 +34,42 @@ int main(int argc, char **argv) {
   DistrictView view(game.map);
   StepClock clock;
   bool debug = false, click = false, reload = false;
+  bool suppressHeldFire = false;
   int frames = 0;
   while (!WindowShouldClose()) {
-    if (game.state != State::Playing && IsKeyPressed(KEY_Q))
+    const State frameState = game.state;
+    const bool mouseDown = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+    if (!mouseDown)
+      suppressHeldFire = false;
+    if ((frameState == State::GameOver || frameState == State::Paused) &&
+        IsKeyPressed(KEY_Q))
       break;
-    if (IsKeyPressed(KEY_ESCAPE))
+    if (frameState == State::LevelUp) {
+      int choice = readUpgradeChoice();
+      if (choice >= 0 && game.chooseUpgrade(choice))
+        suppressHeldFire = mouseDown;
+    } else if (IsKeyPressed(KEY_ESCAPE)) {
       game.pause();
-    if (game.state == State::GameOver && IsKeyPressed(KEY_ENTER))
+    } else if (frameState == State::GameOver && IsKeyPressed(KEY_ENTER)) {
       game.restart();
+    }
     if (IsKeyPressed(KEY_F3))
       debug = !debug;
-    if (IsKeyPressed(KEY_T))
-      game.toggleAim();
     Vec center{GetScreenWidth() * .5f, GetScreenHeight() * .5f};
     IsoCamera camera{game.player.pos, center};
-    if (game.state == State::Playing) {
-      click |= IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    if (frameState == State::Playing && game.state == State::Playing) {
+      if (IsKeyPressed(KEY_T))
+        game.toggleAim();
+      click |= !suppressHeldFire && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
       reload |= IsKeyPressed(KEY_R);
       auto mouse = GetMousePosition();
       Input input{{float(IsKeyDown(KEY_D) - IsKeyDown(KEY_A)),
                    float(IsKeyDown(KEY_S) - IsKeyDown(KEY_W))},
                   camera.world({mouse.x, mouse.y}),
-                  IsMouseButtonDown(MOUSE_BUTTON_LEFT),
+                  mouseDown && !suppressHeldFire,
                   false};
       int steps = clock.advance(GetFrameTime());
-      for (int i = 0; i < steps; ++i) {
+      for (int i = 0; i < steps && game.state == State::Playing; ++i) {
         Input step = input;
         step.fire |= click;
         step.refill = reload;

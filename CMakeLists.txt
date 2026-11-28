@@ -12,7 +12,7 @@ else()
 endif()
 
 add_library(blackout_core src/world/District.cpp src/ai/Navigation.cpp
-    src/combat/Pistol.cpp src/core/Game.cpp)
+    src/combat/Pistol.cpp src/core/Game.cpp src/progression/UpgradeSystem.cpp)
 target_include_directories(blackout_core PUBLIC src)
 add_library(blackout_view src/rendering/View.cpp src/rendering/Architecture.cpp
     src/rendering/Figures.cpp)
@@ -34,7 +34,8 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(core_tests tests/core_tests.cpp)
     target_link_libraries(core_tests PRIVATE blackout_core)
-    foreach(scenario projection district movement navigation combat lifecycle clock)
+    foreach(scenario projection district movement navigation combat lifecycle clock
+                     progression upgrades upgraded_combat)
         add_test(NAME ${scenario} COMMAND core_tests ${scenario})
     endforeach()
     option(BLACKOUT_GRAPHICS_TESTS "Run the depth-buffer regression test (requires a display)" OFF)

@@ -7,6 +7,32 @@ pokračuje k jeho poslední známé poloze. Po smrti lze rovnou začít nový ru
 
 ![Herní snímek ručně vytvořené čtvrti](docs/screenshots/architectural-cartography.png)
 
+## Časová progrese
+
+Hráč začíná na úrovni 1. Po každých 60 sekundách aktivní simulace získá úroveň
+a vybírá jedno ze tří různých náhodných vylepšení. Čas, nepřátelé, střelba
+i přebíjení během výběru stojí. Po volbě run pokračuje. Počet zabití úroveň
+neovlivňuje. Horní HUD ukazuje čas, úroveň a postup k další minutě.
+
+| Vylepšení | Účinek jedné volby | Maximum za run |
+| --- | --- | --- |
+| Vitality | +15 k maximálnímu i aktuálnímu HP | 5× |
+| First aid | Okamžitě obnoví až 30 chybějících HP | opakovaně |
+| Conditioning | +8 % k rychlosti pohybu | 5× |
+| Stopping power | +15 % k poškození pistole, nejvýše na dvojnásobek základu | 5× |
+| Quick draw | O 8 % kratší interval mezi výstřely | 6× |
+| Fast hands | O 10 % kratší přebití | 5× |
+| Extended magazine | +2 k velikosti zásobníku i počtu nabitých nábojů | 4× |
+| Marksman | +12 % k dostřelu pistole | 5× |
+| Thick skin | O 10 procentních bodů vyšší snížení příchozího poškození | 5× |
+| Adrenaline | O 0,15 s delší ochrana po zásahu | 5× |
+
+Jakmile zbývají méně než tři různé možnosti, do losování vstoupí také
+okamžité nabití pistole (*Field reload*) a aktivace ochrany před zásahem
+(*Brace*). Restart po smrti vrátí čas, úroveň i statistiky na výchozí hodnoty.
+
+![Výběr vylepšení po první přežité minutě](docs/screenshots/level-up.png)
+
 ## Sestavení na Linuxu
 
 Potřebujete kompilátor C++20, CMake 3.20 nebo vyšší, Ninja a vývojové soubory
@@ -57,18 +83,20 @@ ctest --test-dir build/Release --output-on-failure
 | Myš, levé tlačítko | V MANUAL zamiřte na zem u nohou cíle a vystřelte. Tlačítko lze držet. |
 | R | Přebít pistoli. Po poslední ráně začne přebití automaticky. |
 | Esc | Pauza / pokračování |
+| 1, 2, 3 nebo kliknutí na řádek | Vybrat vylepšení a pokračovat v runu |
 | F3 | Zobrazit nebo skrýt diagnostiku (FPS, poloha, počet entit). Při startu je skrytá. |
 | Enter | Nový run po smrti |
 | Q | Ukončit z pauzy nebo po smrti. Lze také zavřít okno. |
 
 AUTO vybírá nejbližšího viditelného Walkera v dostřelu. Oba režimy sdílejí
-zásobník na osm ran, dobu mezi výstřely i přebíjení. Náhradní zásobníky jsou
+stejnou pistoli včetně vylepšeného dostřelu, poškození, kadence, přebíjení
+a kapacity zásobníku. Výchozí zásobník má osm ran. Náhradní zásobníky jsou
 v tomto prototypu neomezené.
 
 ## Technický základ
 
 - Knihovna `blackout_core` simuluje svět v 2D po krocích 1/60 s. Jeden snímek
-  dožene nejvýše osm kroků. Pauza a výsledková obrazovka zastaví čas runu.
+  dožene nejvýše osm kroků. Pauza, výběr vylepšení a výsledková obrazovka zastaví čas runu.
 - Pootočené obdélníkové půdorysy určují kolize, výhled i zásahy. Pro pohyb
   se zvětšují o poloměr postavy. Navigace předpočítá viditelné spojnice mezi
   odsazenými rohy budov a hledá objížďku Dijkstrovým algoritmem.
@@ -82,8 +110,10 @@ v tomto prototypu neomezené.
 - Hloubkový buffer rozhoduje o zákrytu budovou pro každý pixel. Schovaného
   hráče připomíná slabá silueta. Kamera, vykreslení i převod polohy myši
   používají společné měřítko.
-- CTest obsahuje sedm scénářů bez okna a jeden volitelný grafický test.
-  Debug i Release prošly všemi osmi na Linuxu přes GLFW/X11 a OpenGL.
+- CTest obsahuje deset scénářů bez okna a jeden volitelný grafický test.
+  Testy progrese ověřují přesný okamžik postupu, pozastavení, restart, limity
+  vylepšení a společné parametry střelby. Debug i Release prošly všemi
+  jedenácti testy na Linuxu přes GLFW/X11 a OpenGL.
   Windows čeká na ověření.
 
 ## Výtvarné podklady

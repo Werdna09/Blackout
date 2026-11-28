@@ -3,7 +3,8 @@
 #include <vector>
 struct Player {
   Vec pos{}, facing{1, 0};
-  int hp = 100;
+  int hp = 100, maxHp = 100;
+  float damageReduction{}, protectionDuration = .8f;
   float speed = 4.6f, protection{};
   float stride{};
   bool moving{};

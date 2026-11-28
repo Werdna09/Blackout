@@ -2,6 +2,8 @@
 Game::Game() : navigation(map) { restart(); }
 void Game::restart() {
   player = {};
+  upgradeSystem.reset();
+  level = 1;
   pistol = {};
   ticks = 0;
   kills = 0;
@@ -50,8 +52,9 @@ void Game::updateWalker(Walker &w, float dt) {
     return;
   if (sees && distance < .83f) {
     if (player.protection <= 0) {
-      player.hp = std::max(0, player.hp - 12);
-      player.protection = .8f;
+      player.hp = std::max(
+          0, player.hp - int(std::lround(12 * (1 - player.damageReduction))));
+      player.protection = player.protectionDuration;
     }
     return;
   }
@@ -116,4 +119,18 @@ void Game::tick(Input input) {
       spawn();
     spawnTimer = 2.6f;
   }
+  if (ticks % ticksPerLevel == 0) {
+    ++level;
+    upgradeSystem.present();
+    state = State::LevelUp;
+  }
+}
+
+bool Game::chooseUpgrade(int index) {
+  if (state != State::LevelUp)
+    return false;
+  if (!upgradeSystem.choose(index, player, pistol))
+    return false;
+  state = State::Playing;
+  return true;
 }

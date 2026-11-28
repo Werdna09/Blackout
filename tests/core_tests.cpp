@@ -155,7 +155,7 @@ static void lifecycle() {
   for (int i = 0; i < 600 && g.state == State::Playing; ++i)
     g.tick({});
   require(g.state == State::GameOver && g.player.hp == 0, "player death");
-  int ticks = g.ticks;
+  auto ticks = g.ticks;
   g.tick({});
   require(ticks == g.ticks, "game over freeze");
   g.restart();
@@ -177,6 +177,253 @@ static void fixedClock() {
           "frame independence");
   require(fast.advance(10) == 8, "catch-up limit");
 }
+static bool near(float a, float b) { return std::abs(a - b) < .0001f; }
+
+static void progression() {
+  Game g;
+  require(g.level == 1 && g.ticks == 0 && g.levelProgress() == 0 &&
+              !g.chooseUpgrade(0),
+          "new run progression");
+  // Let AUTO fight normally. Kills must neither advance the level nor the bar.
+  for (int i = 0; i < Game::ticksPerLevel - 2; ++i)
+    g.tick({});
+  require(g.kills > 0 && g.level == 1 && g.ticks == 3598 &&
+              near(g.levelProgress(), 3598.f / 3600),
+          "early level or kill XP");
+  g.pause();
+  g.tick({});
+  require(g.ticks == 3598, "pause advanced progression");
+  g.pause();
+  g.pistol.reload = 1;
+  g.player.protection = .5f;
+  g.walkers = {Walker{{2, 0}}};
+  StepClock clock;
+  for (int steps = clock.advance(1); steps > 0; --steps)
+    g.tick({});
+  require(g.level == 2 && g.ticks == 3600 && g.state == State::LevelUp &&
+              g.upgradeSystem.pending(),
+          "catch-up crossed the milestone");
+  const auto offer = g.upgradeSystem.offer();
+  auto player = g.player;
+  auto pistol = g.pistol;
+  auto walkers = g.walkers;
+  g.pause();
+  g.toggleAim();
+  require(!g.chooseUpgrade(-1) && !g.chooseUpgrade(3),
+          "invalid selection accepted");
+  for (int i = 0; i < 180; ++i)
+    g.tick({{1, 0}, {3, 0}, true, true});
+  require(g.ticks == 3600 && g.level == 2 && g.aim == Aim::Auto &&
+              g.upgradeSystem.offer() == offer && g.player.hp == player.hp &&
+              g.player.protection == player.protection &&
+              length(g.player.pos - player.pos) == 0 &&
+              g.pistol.reload == pistol.reload &&
+              g.pistol.rounds == pistol.rounds &&
+              g.pistol.cooldown == pistol.cooldown &&
+              g.walkers.size() == walkers.size() &&
+              length(g.walkers.front().pos - walkers.front().pos) == 0,
+          "level-up did not freeze world");
+  require(g.chooseUpgrade(2) && !g.chooseUpgrade(2) &&
+              g.state == State::Playing && !g.upgradeSystem.pending(),
+          "choice must resume exactly once");
+  for (int i = 0; i < Game::ticksPerLevel; ++i)
+    g.tick({});
+  require(g.level == 3 && g.ticks == 7200 && g.state == State::LevelUp,
+          "second milestone");
+  g.restart();
+  g.ticks = Game::ticksPerLevel - 1;
+  g.player.hp = 1;
+  g.walkers = {Walker{g.player.pos}};
+  g.tick({});
+  require(g.state == State::GameOver && g.level == 1 &&
+              !g.upgradeSystem.pending(),
+          "death on milestone offered upgrade");
+  g.tick({});
+  require(g.ticks == Game::ticksPerLevel, "death advanced clock");
+}
+
+static void upgrades() {
+  Game g;
+  g.upgradeSystem = UpgradeSystem(42);
+  const auto &catalogue = UpgradeSystem::catalogue();
+  std::array<bool, static_cast<size_t>(UpgradeId::Count)> chosen{};
+  // Prefer permanent choices to exhaust the pool; exercise every instant
+  // effect as well once the last stack has been taken.
+  for (int minute = 1; minute <= 100; ++minute) {
+    g.ticks = static_cast<long long>(minute) * Game::ticksPerLevel - 1;
+    g.tick({});
+    require(g.state == State::LevelUp && g.level == minute + 1,
+            "late run lost a level");
+    auto offer = g.upgradeSystem.offer();
+    require(offer[0] != offer[1] && offer[1] != offer[2] &&
+                offer[0] != offer[2],
+            "duplicate choice");
+    int choice = -1;
+    for (int i = 0; i < 3; ++i) {
+      auto id = offer[i];
+      auto &u = catalogue[static_cast<size_t>(id)];
+      require(u.id == id, "catalogue entry mismatch");
+      if (u.maxStacks) {
+        require(g.upgradeSystem.count(id) < u.maxStacks,
+                "capped upgrade offered");
+        choice = i;
+      }
+    }
+    if (choice < 0)
+      choice = minute % 3;
+    auto id = offer[choice];
+    int stacks = g.upgradeSystem.count(id);
+    auto slot = static_cast<size_t>(id);
+    g.player.hp =
+        (id == UpgradeId::FirstAid && chosen[slot]) ? g.player.maxHp - 1 : 40;
+    chosen[slot] = true;
+    g.player.protection = 0;
+    g.pistol.rounds = 1;
+    g.pistol.reload = g.pistol.reloadDuration() / 2;
+    g.pistol.cooldown = g.pistol.fireInterval() / 2;
+    auto player = g.player;
+    auto gun = g.pistol;
+    require(g.chooseUpgrade(choice), "valid choice rejected");
+    switch (id) {
+    case UpgradeId::Vitality:
+      require(g.player.hp == 55 && g.player.maxHp == player.maxHp + 15,
+              "vitality");
+      break;
+    case UpgradeId::FirstAid:
+      require(g.player.hp == std::min(player.maxHp, player.hp + 30),
+              "first aid");
+      break;
+    case UpgradeId::Conditioning:
+      require(g.player.speed > player.speed && g.player.speed <= 7,
+              "conditioning");
+      break;
+    case UpgradeId::StoppingPower:
+      require(g.pistol.damageMultiplier > gun.damageMultiplier &&
+                  g.pistol.damageMultiplier <= 2,
+              "damage");
+      break;
+    case UpgradeId::QuickDraw:
+      require(g.pistol.fireInterval() < gun.fireInterval() &&
+                  g.pistol.fireInterval() >= .16f &&
+                  near(g.pistol.cooldown, g.pistol.fireInterval() / 2),
+              "fire interval");
+      break;
+    case UpgradeId::FastHands:
+      require(g.pistol.reloadDuration() < gun.reloadDuration() &&
+                  g.pistol.reloadDuration() >= .45f &&
+                  near(g.pistol.reload, g.pistol.reloadDuration() / 2),
+              "reload duration");
+      break;
+    case UpgradeId::ExtendedMag:
+      require(g.pistol.capacity == gun.capacity + 2 && g.pistol.rounds == 3,
+              "magazine");
+      break;
+    case UpgradeId::Marksman:
+      require(g.pistol.rangeDistance() > gun.rangeDistance() &&
+                  g.pistol.rangeDistance() <= Pistol::range * 1.8f,
+              "range");
+      break;
+    case UpgradeId::ThickSkin:
+      require(near(g.player.damageReduction, player.damageReduction + .1f),
+              "damage reduction");
+      break;
+    case UpgradeId::Adrenaline:
+      require(
+          near(g.player.protectionDuration, player.protectionDuration + .15f),
+          "hit protection duration");
+      break;
+    case UpgradeId::Brace:
+      require(g.player.protection == g.player.protectionDuration,
+              "immediate protection");
+      break;
+    case UpgradeId::FieldReload:
+      require(g.pistol.rounds == g.pistol.capacity && g.pistol.reload == 0 &&
+                  g.pistol.cooldown == 0,
+              "immediate reload");
+      break;
+    case UpgradeId::Count:
+      require(false, "unknown choice");
+    }
+    if (catalogue[static_cast<size_t>(id)].maxStacks)
+      require(g.upgradeSystem.count(id) == stacks + 1, "stack not recorded");
+  }
+  require(
+      std::all_of(chosen.begin(), chosen.end(), [](bool used) { return used; }),
+      "some upgrade effects were never exercised");
+  for (auto &u : catalogue)
+    require(g.upgradeSystem.count(u.id) == u.maxStacks,
+            "failed to exhaust upgrades");
+  g.walkers = {Walker{g.player.pos}};
+  g.player.hp = g.player.maxHp;
+  g.player.protection = 0;
+  g.toggleAim();
+  g.tick({});
+  require(g.player.hp == 169 && near(g.player.protection, 1.55f),
+          "modified contact hit");
+
+  g.ticks = 101LL * Game::ticksPerLevel - 1;
+  g.tick({});
+  require(g.upgradeSystem.pending(), "expected outstanding offer");
+  g.restart();
+  for (auto &u : catalogue)
+    require(g.upgradeSystem.count(u.id) == 0, "restart retained stacks");
+  Player fresh;
+  require(!g.chooseUpgrade(0) && !g.upgradeSystem.pending() && g.level == 1 &&
+              g.levelProgress() == 0 && g.ticks == 0 && g.kills == 0 &&
+              g.player.maxHp == fresh.maxHp && g.player.hp == fresh.hp &&
+              g.player.speed == fresh.speed && g.player.damageReduction == 0 &&
+              g.player.protectionDuration == fresh.protectionDuration &&
+              g.player.protection == 0 && g.pistol.rounds == 8 &&
+              g.pistol.capacity == 8 &&
+              g.pistol.rangeDistance() == Pistol::range &&
+              g.pistol.damageMultiplier == 1 &&
+              g.pistol.reloadDuration() == Pistol::reloadTime &&
+              g.pistol.fireInterval() == Pistol::interval &&
+              g.pistol.cooldown == 0 && g.pistol.reload == 0,
+          "restart retained upgrade effects");
+}
+
+static void upgradedCombat() {
+  District map;
+  map.blocks.clear();
+  for (Aim mode : {Aim::Auto, Aim::Manual}) {
+    Player player;
+    Pistol gun;
+    gun.damageMultiplier = 1.15f;
+    gun.rangeMultiplier = 1.12f;
+    gun.reloadMultiplier = .9f;
+    gun.fireMultiplier = .92f;
+    gun.rounds = 1;
+    std::vector<Walker> targets{Walker{{14, 0}}};
+    gun.tick(map, player, targets, mode, {14, 0}, true, false, .01f);
+    require(targets[0].hp == 25 && near(gun.end.x, 13.66f) &&
+                gun.cooldown == gun.fireInterval() &&
+                gun.reload == gun.reloadDuration(),
+            "upgraded shot past base range");
+    targets = {Walker{{16, 0}}};
+    gun.tick(map, player, targets, mode, {16, 0}, true, false, 2);
+    require(targets[0].hp == 60 &&
+                (mode == Aim::Auto ? gun.rounds == gun.capacity
+                                   : near(gun.end.x, gun.rangeDistance())),
+            "upgraded range limit");
+  }
+  for (float wall : {8.f, 14.f}) {
+    map.blocks = {Block{{wall, 0}, {.1f, 2}, {1, 0}, 2}};
+    for (Aim mode : {Aim::Auto, Aim::Manual}) {
+      Player player;
+      Pistol gun;
+      gun.rangeMultiplier = 1.5f;
+      std::vector<Walker> targets{Walker{{wall + 1, 0}}};
+      gun.tick(map, player, targets, mode, targets.front().pos, true, false,
+               .01f);
+      require(targets.front().hp == 60 &&
+                  (mode == Aim::Auto ? gun.rounds == gun.capacity
+                                     : near(gun.end.x, wall - .1f)),
+              "wall did not clip upgraded ray");
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   if (argc != 2)
     return 2;
@@ -193,6 +440,12 @@ int main(int argc, char **argv) {
     combat();
   else if (name == "lifecycle")
     lifecycle();
+  else if (name == "progression")
+    progression();
+  else if (name == "upgrades")
+    upgrades();
+  else if (name == "upgraded_combat")
+    upgradedCombat();
   else if (name == "clock")
     fixedClock();
   else

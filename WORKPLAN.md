@@ -75,7 +75,7 @@ Cyklus pokračuje do smrti hráče, případně do úspěšného ukončení runu
 ### 2.2 Čas
 
 - Čas plyne pouze v aktivním herním světě.
-- Na první úroveň hráč postoupí po 60 sekundách, na druhou po dalších 60 sekundách atd.
+- Run začíná na úrovni 1. Po 60 sekundách aktivního přežití získá hráč úroveň 2, po 120 sekundách úroveň 3.
 - V menu, při pauze, při výběru vylepšení a na výsledkové obrazovce běh času stojí.
 - Zpožděná vykreslovací snímka nesmí způsobit vynechání level-upu.
 - Pouhé zabíjení nepřátel nepřidává zkušenosti.
@@ -400,11 +400,11 @@ Třídy mohou přidat specifické stavy, například Screamer Windup → Scream 
 
 ### 10.1 Level-up
 
-Po každé minutě se hra okamžitě pozastaví a nabídne zpravidla tři kandidáty. Hráč vybere jedno vylepšení.
+Po každé přežité minutě se hra okamžitě pozastaví a nabídne tři různé kandidáty. Hráč vybere jedno vylepšení.
 
 Pozastavení znamená, že neprobíhá pohyb, střelba, AI, poškození, přebíjení, cooldowny ani herní čas. UI zůstává aktivní; hudba může pokračovat odděleně od simulace.
 
-Kandidáti se losují ze způsobilého seznamu podle seedu, rarity, dosažené úrovně a podmínek. Nevylosuje se vylepšení překračující limit svého stacku nebo závislé na nesplněné podmínce. Pokud je nabídka menší než tři platné možnosti, hra zobrazí méně nebo poskytne univerzální záložní volbu.
+V prototypu se losuje bez opakování z deseti základních vylepšení. Po dosažení limitu trvalé vylepšení z nabídky vypadne. První pomoc zůstává dostupná. Jakmile zbývají méně než tři možnosti, do losování se přidá okamžité přebití a jednorázová aktivace ochrany před zásahem. Pozdější rozšíření počítá s raritou a podmínkami podle dosažené úrovně.
 
 ### 10.2 Příklady vylepšení
 
@@ -626,7 +626,7 @@ Etapy jsou řazené podle závislostí. Verze se uzavírá až po ověření def
 
 **Cíl:** první skutečně hratelný run v malé ručně vytvořené městské čtvrti.
 
-- [ ] Pevný simulační krok a stavy Playing / Paused / LevelUp / GameOver.
+- [x] Pevný simulační krok a stavy Playing / Paused / LevelUp / GameOver.
 - [x] Světové souřadnice, projekce a inverzní transformace myši.
 - [x] Izometrická kamera, WASD, normalizovaný diagonální pohyb.
 - [x] Kartografická mapa, ulice, budovy a kolize.
@@ -635,8 +635,8 @@ Etapy jsou řazené podle závislostí. Verze se uzavírá až po ověření def
 - [ ] Pistole, zbraň na blízko; brokovnice podle stability základu.
 - [x] Automatické míření; manuální zamíření a střelba; T přepíná režim.
 - [x] Damage, cooldown, munice, základní přebití a smrt.
-- [ ] Čas přežití; level-up za každých 60 sekund.
-- [ ] Náhodná nabídka tří vylepšení, nejméně deset variant.
+- [x] Čas přežití a level-up za každých 60 sekund aktivní hry.
+- [x] Náhodná nabídka tří vylepšení, nejméně deset variant.
 - [ ] HUD, postupný růst obtížnosti, výsledky a restart.
 - [x] Základní debug overlay.
 
@@ -811,7 +811,9 @@ Město, oba režimy, zvukové vlny, Screamer, vstup do vybraných budov, svižn�
 
 První technický řez je ověřený na Linuxu: okno, kamera, izometrická čtvrť, pohyb s kolizemi, Walker a pistole. Hra běží v pevném kroku, podporuje pauzu a po smrti umožňuje nový run. Commit základu zůstává otevřený.
 
-Další část Fáze 1 počítá s časovým progresem a navazujícími úkoly podle roadmapy.
+Časová progrese Fáze 1 je ověřená v Debug i Release. CTest pokrývá také smrt na hranici minuty, výběr po vyčerpání trvalých vylepšení a zásah překážky v prodlouženém dostřelu. V grafickém běhu Release se na čtyřech po sobě následujících úrovních ověřily klávesy 1, 2, 3 i kliknutí na řádek. Po každé volbě hra pokračovala. [Obrazovka po první přežité minutě](docs/screenshots/level-up.png).
+
+Ve Fázi 1 zbývá mimo jiné Runner, boj zblízka a postupný růst obtížnosti.
 
 ---
 

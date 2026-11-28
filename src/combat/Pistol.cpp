@@ -1,5 +1,6 @@
 #include "combat/Pistol.hpp"
 #include <algorithm>
+#include <cmath>
 void Pistol::tick(const District &map, Player &p, std::vector<Walker> &walkers,
                   Aim mode, Vec cursor, bool fire, bool refill, float dt) {
   cooldown = std::max(0.f, cooldown - dt);
@@ -10,11 +11,11 @@ void Pistol::tick(const District &map, Player &p, std::vector<Walker> &walkers,
       rounds = capacity;
   }
   if (refill && rounds < capacity && reload == 0)
-    reload = reloadTime;
+    reload = reloadDuration();
   Vec direction = cursor - p.pos;
   if (mode == Aim::Auto) {
     fire = false;
-    float closest = range;
+    float closest = rangeDistance();
     for (auto &w : walkers) {
       float d = length(w.pos - p.pos);
       if (w.hp > 0 && d <= closest && map.trace(p.pos, w.pos) >= 1) {
@@ -31,7 +32,8 @@ void Pistol::tick(const District &map, Player &p, std::vector<Walker> &walkers,
   if (!fire || cooldown > 0 || reload > 0)
     return;
   start = p.pos;
-  float limit = range * map.trace(start, start + p.facing * range);
+  const float distance = rangeDistance();
+  float limit = distance * map.trace(start, start + p.facing * distance);
   Walker *hit = nullptr;
   for (auto &w : walkers) {
     Vec diff = w.pos - start;
@@ -51,9 +53,9 @@ void Pistol::tick(const District &map, Player &p, std::vector<Walker> &walkers,
   }
   end = start + p.facing * limit;
   if (hit)
-    hit->hp -= damage;
+    hit->hp -= int(std::lround(damage * damageMultiplier));
   flash = .09f;
-  cooldown = interval;
+  cooldown = fireInterval();
   if (--rounds == 0)
-    reload = reloadTime;
+    reload = reloadDuration();
 }
